@@ -1,5 +1,5 @@
 {
   "dependencies": {
-    "@zeppos/device-types": "^3.0.0"
+    "@zeppos/device-types": "^4.0.0"
   }
 }

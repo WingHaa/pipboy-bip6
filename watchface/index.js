@@ -1,4 +1,4 @@
-import {align, anim_status, createWidget, data_type, prop, show_level, system_status, widget, event} from "@zos/ui";
+import {align, anim_status, createWidget, data_type, prop, show_level, system_status, widget} from "@zos/ui";
 import {getScene, SCENE_AOD} from "@zos/app";
 import {Calorie, HeartRate, Step} from "@zos/sensor";
 import {launchApp, SYSTEM_APP_SPORT} from "@zos/router";
