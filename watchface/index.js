@@ -1,6 +1,6 @@
 import {align, anim_status, createWidget, data_type, prop, show_level, system_status, widget} from "@zos/ui";
 import {getScene, SCENE_AOD} from "@zos/app";
-import {Calorie, HeartRate, Step} from "@zos/sensor";
+import {Calorie, Distance, HeartRate, Step} from "@zos/sensor";
 import {launchApp, SYSTEM_APP_SPORT} from "@zos/router";
 import {bar, hourNumbers, img, numbers, smallNumbers, transparentButton, weathers, weekdays,} from "./asset.js";
 
@@ -81,8 +81,30 @@ function stepScale(progress, stepWidget) {
     });
 }
 
+/**
+ * @param {number} progress
+ * @param {HmWearableProgram.DeviceSide.HmUI.IHmUIWidget} distanceWidget
+ */
+function distanceScale(progress, distanceWidget) {
+    const baseX = 64;
+    const baseY = 306;
+    const maxLength = 58;
+    const lineWidth = 7;
+    progress = Math.max(0, Math.min(1, progress));
+
+    distanceWidget.setProperty(prop.MORE, {
+        x: baseX,
+        y: baseY,
+        w: maxLength * progress,
+        h: lineWidth,
+        color: 0xff63da81,
+    });
+}
+
 /** @type {Calorie} */
 let calorieSensor;
+/** @type {Distance} */
+let distanceSensor;
 /** @type {HeartRate} */
 let heartRateSensor;
 /** @type {Step} */
@@ -90,6 +112,7 @@ let stepSensor;
 let normalCalorieLinearScale;
 let normalHeartRateLinearScale;
 let normalStepLinearScale;
+let normalDistanceLinearScale;
 
 function updateScale() {
     if (getScene() === SCENE_AOD) return;
@@ -128,6 +151,12 @@ function updateScale() {
             : 0;
         stepScale(progress, normalStepLinearScale);
     }
+
+    // Distance scale: full bar at 10 km (getCurrent() is in meters)
+    if (distanceSensor && normalDistanceLinearScale) {
+        const progress = Math.min(distanceSensor.getCurrent() / 10000, 1);
+        distanceScale(progress, normalDistanceLinearScale);
+    }
 }
 
 function makeWatchFace() {
@@ -140,38 +169,12 @@ function makeWatchFace() {
         show_level: show_level.ONLY_NORMAL,
     });
 
-    // const pipBoyAnimation = createWidget(widget.IMG_ANIM, {
-    //     x: 157,
-    //     y: 146,
-    //     anim_path: "animation",
-    //     anim_ext: "png",
-    //     anim_prefix: "anim",
-    //     anim_fps: 10,
-    //     anim_size: 8,
-    //     repeat_count: 0,
-    //     anim_repeat: true,
-    //     anim_status: anim_status.START,
-    //     show_level: show_level.ONLY_NORMAL,
-    // });
-    // const pipBoyAnimation = createWidget(widget.IMG_ANIM, {
-    //     x: 157,
-    //     y: 146,
-    //     anim_path: anim('jump'),
-    //     anim_ext: "png",
-    //     anim_prefix: "anim",
-    //     anim_fps: 10,
-    //     anim_size: 4,
-    //     repeat_count: 0,
-    //     anim_repeat: true,
-    //     anim_status: anim_status.START,
-    //     show_level: show_level.ONLY_NORMAL,
-    // });
     const pipBoyAnimation = createWidget(widget.IMG_ANIM, {
         x: 157,
         y: 146,
-        anim_path: "animation", // engine resolves against the asset root
+        anim_path: "animation",
         anim_ext: "png",
-        anim_prefix: "anim", // frames render as animation/anim_0.png..anim_7.png
+        anim_prefix: "anim",
         anim_fps: 10,
         anim_size: 8,
         repeat_count: 0,
@@ -270,6 +273,7 @@ function makeWatchFace() {
     createWidget(widget.TEXT_IMG, {
         x: 4,
         y: 292,
+        w: 58,
         font_array: smallNumbers,
         padding: false,
         h_space: -3,
@@ -277,18 +281,25 @@ function makeWatchFace() {
         unit_tc: img("0033.png"),
         unit_en: img("0033.png"),
         dot_image: img("0034.png"),
-        align_h: align.LEFT,
+        align_h: align.RIGHT,
         type: data_type.DISTANCE,
         show_level: show_level.ONLY_NORMAL,
     });
 
-    // TODO: distance scale
+    // distance scale track + fill (bar grows with distance walked)
     createWidget(widget.IMG, {
         x: 62,
         y: 305,
         src: img("0046.png"),
         show_level: show_level.ONLY_NORMAL,
     });
+
+    if (getScene() !== SCENE_AOD) {
+        normalDistanceLinearScale = createWidget(widget.FILL_RECT);
+    }
+
+    distanceSensor = new Distance();
+    distanceSensor.onChange(updateScale);
 
     if (getScene() !== SCENE_AOD) {
         normalStepLinearScale = createWidget(widget.FILL_RECT);
@@ -534,5 +545,6 @@ WatchFace({
         calorieSensor?.offChange();
         heartRateSensor?.offLastChange();
         stepSensor?.offChange();
+        distanceSensor?.offChange();
     },
 });
