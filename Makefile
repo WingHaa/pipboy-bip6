@@ -15,9 +15,17 @@ sim-build:
 build:
 	$(COMPOSE) exec -w /project simulator zeus build
 
-## Build + push the watchface to the running simulator
+## Build + push the watchface to the running simulator (prints login URL if zeus asks)
 preview:
-	$(COMPOSE) exec -w /project simulator zeus preview
+	@bash -c 'last=""; \
+		( while sleep 2; do \
+			url=$$(docker compose exec -T simulator tail -1 /var/log/zeus-open.log 2>/dev/null); \
+			if [ -n "$$url" ] && [ "$$url" != "$$last" ]; then last="$$url"; \
+				echo ""; echo "🔑 LOGIN NEEDED — open in your HOST browser:"; echo "$$url"; \
+				echo "   (log in; zeus continues on its own, otherwise rerun make preview)"; \
+			fi; done ) & WATCHER=$$!; \
+		docker compose exec -T -w /project simulator zeus preview; RC=$$?; \
+		kill $$WATCHER 2>/dev/null; exit $$RC'
 
 ## Build + render the watchface in the running simulator (live reload debug loop)
 dev:
