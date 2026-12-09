@@ -2,7 +2,7 @@ import {align, anim_status, createWidget, data_type, prop, show_level, system_st
 import {getScene, SCENE_AOD} from "@zos/app";
 import {Calorie, HeartRate, Step} from "@zos/sensor";
 import {launchApp, SYSTEM_APP_SPORT} from "@zos/router";
-import {anim, bar, hourNumbers, img, numbers, smallNumbers, transparentButton, weathers, weekdays,} from "./asset.js";
+import {bar, hourNumbers, img, numbers, smallNumbers, transparentButton, weathers, weekdays,} from "./asset.js";
 
 /**
  * @param {number} progress
@@ -169,11 +169,11 @@ function makeWatchFace() {
     const pipBoyAnimation = createWidget(widget.IMG_ANIM, {
         x: 157,
         y: 146,
-        anim_path: anim('thumbs_up'),
+        anim_path: "animation", // engine resolves against the asset root
         anim_ext: "png",
-        anim_prefix: "anim",
+        anim_prefix: "anim", // frames render as animation/anim_0.png..anim_7.png
         anim_fps: 10,
-        anim_size: 12,
+        anim_size: 8,
         repeat_count: 0,
         anim_repeat: true,
         anim_status: anim_status.START,

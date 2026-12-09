@@ -1,0 +1,20 @@
+services:
+  simulator:
+    build: .
+    image: pipboy-simulator
+    container_name: pipboy-simulator
+    network_mode: host
+    environment:
+      - DISPLAY=${DISPLAY}
+      - ELECTRON_DISABLE_SANDBOX=1
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix
+      - .:/project
+      - pipboy-sim-zepp:/root/.zepp        # downloaded firmware cache
+      - pipboy-sim-config:/root/.config    # simulator settings
+    command: ["/opt/simulator/simulator", "--no-sandbox", "--disable-gpu", "--enable-logging=stderr"]
+    working_dir: /root # keep sim's sim-debug.log out of the watched project
+
+volumes:
+  pipboy-sim-zepp:
+  pipboy-sim-config:
