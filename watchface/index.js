@@ -1,6 +1,6 @@
 import {align, anim_status, createWidget, data_type, prop, show_level, system_status, widget} from "@zos/ui";
 import {getScene, SCENE_AOD} from "@zos/app";
-import {Calorie, Distance, HeartRate, Step} from "@zos/sensor";
+import {Calorie, Distance, HeartRate, Step, Time} from "@zos/sensor";
 import {launchApp, SYSTEM_APP_SPORT} from "@zos/router";
 import {bar, hourNumbers, img, numbers, smallNumbers, transparentButton, weathers, weekdays,} from "./asset.js";
 
@@ -113,6 +113,12 @@ let normalCalorieLinearScale;
 let normalHeartRateLinearScale;
 let normalStepLinearScale;
 let normalDistanceLinearScale;
+const clock = new Time();
+
+function isEarlyMorning() {
+    const hour = clock.getHours();
+    return hour >= 5 && hour < 9; // 05:00-08:59
+}
 
 function updateScale() {
     if (getScene() === SCENE_AOD) return;
@@ -169,19 +175,70 @@ function makeWatchFace() {
         show_level: show_level.ONLY_NORMAL,
     });
 
-    const pipBoyAnimation = createWidget(widget.IMG_ANIM, {
-        x: 157,
-        y: 146,
-        anim_path: "animation",
-        anim_ext: "png",
-        anim_prefix: "anim",
-        anim_fps: 10,
-        anim_size: 8,
-        repeat_count: 0,
-        anim_repeat: true,
-        anim_status: anim_status.START,
-        show_level: show_level.ONLY_NORMAL,
-    });
+    // Vault-Boy pose library: chars scaled to original height (194px), x/y from normalize.py (char centered at 205,243)
+    const PIP_POSES = [
+        { path: "walk", x: 157, y: 146, frames: 8 },
+        { path: "jump", x: 121, y: 146, frames: 4 },
+        { path: "run", x: 123, y: 170, frames: 8 },
+        { path: "thumbs_up", x: 136, y: 146, frames: 14 },
+        { path: "well_rested", x: 124, y: 146, frames: 25, earlyMorningOnly: true },
+    ];
+    // fixed list: direct object references instead of find()
+    const JUMP_POSE = PIP_POSES[1];
+    const RUN_POSE = PIP_POSES[2];
+
+    const pipBoyAnimations = PIP_POSES.map((pose) =>
+        createWidget(widget.IMG_ANIM, {
+            x: pose.x,
+            y: pose.y,
+            anim_path: "animation/" + pose.path, // loads animation/<path>/anim_0..n-1.png
+            anim_ext: "png",
+            anim_prefix: "anim",
+            anim_fps: 10,
+            anim_size: pose.frames,
+            repeat_count: 0,
+            anim_repeat: true,
+            anim_status: anim_status.STOP,
+            show_level: show_level.ONLY_NORMAL,
+        })
+    );
+    pipBoyAnimations.forEach((w) => w.setProperty(prop.VISIBLE, false));
+    let activePose = -1;
+
+    function showPose(index) {
+        if (index === activePose) return;
+        if (activePose >= 0) {
+            pipBoyAnimations[activePose].setProperty(prop.ANIM_STATUS, anim_status.STOP);
+            pipBoyAnimations[activePose].setProperty(prop.VISIBLE, false);
+        }
+        activePose = index;
+        pipBoyAnimations[index].setProperty(prop.VISIBLE, true);
+        pipBoyAnimations[index].setProperty(prop.ANIM_STATUS, anim_status.START);
+    }
+
+    function randomPose() {
+        const pool = PIP_POSES.filter(
+            (p, i) => i !== activePose && (!p.earlyMorningOnly || isEarlyMorning())
+        );
+        if (pool.length === 0) return;
+        const chosen = pool[Math.floor(Math.random() * pool.length)];
+        showPose(PIP_POSES.indexOf(chosen));
+    }
+
+    // HR pin: at wake, express current HR as % of today's top HR.
+    // >=90% of top (and >=110 bpm) -> run; >=70% (and >=90 bpm) -> jump; else random.
+    function hrPinnedPose() {
+        const last = heartRateSensor.getLast();
+        const summary = heartRateSensor.getDailySummary();
+        const top = summary ? summary.maximum.hr_value : 0;
+        if (!last || !top) return null;
+        const pct = last / top;
+        if (pct >= 0.9 && last >= 110) return RUN_POSE;
+        if (pct >= 0.7 && last >= 90) return JUMP_POSE;
+        return null;
+    }
+
+    randomPose();
 
     createWidget(widget.TEXT_IMG, {
         x: 306,
@@ -510,10 +567,31 @@ function makeWatchFace() {
     createWidget(widget.WIDGET_DELEGATE, {
         resume_call: function () {
             updateScale();
-            pipBoyAnimation.setProperty(prop.ANIM_STATUS, anim_status.START);
+            // resume-only mutation: decide the pose once while the face redraws
+            const pinned = hrPinnedPose();
+            if (pinned) {
+                showPose(PIP_POSES.indexOf(pinned));
+            } else {
+                randomPose();
+            }
         },
         pause_call: function () {
-            pipBoyAnimation.setProperty(prop.ANIM_STATUS, anim_status.STOP);
+            if (activePose >= 0) {
+                pipBoyAnimations[activePose].setProperty(prop.ANIM_STATUS, anim_status.STOP);
+            }
+        },
+    });
+
+    // tap the Pip to cycle poses
+    createWidget(widget.BUTTON, {
+        x: 92,
+        y: 146,
+        w: 243,
+        h: 179,
+        press_src: transparentButton,
+        normal_src: transparentButton,
+        click_func: () => {
+            randomPose();
         },
     });
 
